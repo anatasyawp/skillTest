@@ -17,6 +17,11 @@ export class AttendanceController {
     return this.attendanceService.create(payload);
   }
 
+  @MessagePattern(ATTENDANCE_PATTERNS.CHECK_OUT)
+  checkOut(@Payload() payload: { employeeId: number; photoUrl: string }) {
+    return this.attendanceService.checkOut(payload);
+  }
+
   @MessagePattern(ATTENDANCE_PATTERNS.TODAY_STATUS)
   todayStatus(@Payload() payload: { employeeId: number }) {
     return this.attendanceService.getTodayStatus(payload.employeeId);

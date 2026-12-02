@@ -12,7 +12,7 @@ import {
 import { AuthUser, clearToken, fetchProfile, getToken } from './api';
 import { AttendanceSection } from './components/AttendanceSection';
 import { MonitoringSection } from './components/MonitoringSection';
-import { PhotoPreviewModal } from './components/PhotoPreviewModal';
+import { PhotoPreviewData, PhotoPreviewModal } from './components/PhotoPreviewModal';
 import { LoginPage } from './components/LoginPage';
 
 type AppTab = 'employees' | 'attendances' | 'my-attendance';
@@ -46,7 +46,7 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(true);
 
   const [activeTab, setActiveTab] = useState<AppTab>('my-attendance');
-  const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
+  const [previewPhotoUrl, setPreviewPhotoUrl] = useState<PhotoPreviewData | string | null>(null);
   const [pendingQuickAdd, setPendingQuickAdd] = useState(false);
 
   const applyDefaultTabForRole = (role: AuthUser['role']) => {

@@ -38,6 +38,7 @@ import {
 import { formatDateId, formatTimeId } from '../utils/date';
 import { CustomDatePicker } from './common/CustomDatePicker';
 import { CustomDropdown } from './common/CustomDropdown';
+import { PhotoPreviewData } from './PhotoPreviewModal';
 
 const DEPARTMENTS = ['Engineering', 'Product', 'Human Resources', 'Finance', 'Operations'];
 
@@ -53,7 +54,7 @@ interface MonitoringSectionProps {
   user?: AuthUser | null;
   mode: 'employees' | 'attendances';
   onTabChange?: (tab: 'employees' | 'attendances') => void;
-  onPreviewPhoto: (url: string) => void;
+  onPreviewPhoto: (photo: PhotoPreviewData | string) => void;
   openQuickAdd?: boolean;
   onQuickAddConsumed?: () => void;
 }
@@ -1197,21 +1198,35 @@ export const MonitoringSection: FC<MonitoringSectionProps> = ({
                       </div>
                       <div className="rounded-2xl bg-[#F7F4F5] px-3 py-2">
                         <span className="block text-[10px] font-semibold text-[#800020] uppercase tracking-wide">
-                          Jam Masuk
+                          Check-In
                         </span>
                         <span className="block text-xs font-mono-tabular font-bold text-[#047857] mt-0.5">
                           {formatTimeId(item.clockInAt)} WIB
                         </span>
                       </div>
                     </div>
+                    <div className="rounded-2xl bg-[#F7F4F5] px-3 py-2 flex items-center justify-between">
+                      <span className="text-[10px] font-semibold text-[#800020] uppercase tracking-wide">
+                        Check-Out
+                      </span>
+                      <span className="text-xs font-mono-tabular font-bold text-[#2A040A]">
+                        {item.clockOutAt ? `${formatTimeId(item.clockOutAt)} WIB` : 'Belum Check-Out'}
+                      </span>
+                    </div>
 
                     {/* Bottom Dark Circular Action Buttons */}
                     <div className="flex items-center justify-center gap-3 pt-1">
                       <button
                         type="button"
-                        onClick={() => onPreviewPhoto(`${ASSET_BASE_URL}${item.photoUrl}`)}
-                        aria-label="Lihat foto penuh"
-                        title="Lihat foto bukti"
+                        onClick={() =>
+                          onPreviewPhoto({
+                            url: `${ASSET_BASE_URL}${item.photoUrl}`,
+                            label: `Foto Check-In · ${item.employee?.fullName ?? ''}`,
+                            timestamp: `${formatDateId(item.attendanceDate)} · ${formatTimeId(item.clockInAt)} WIB`,
+                          })
+                        }
+                        aria-label="Lihat foto check-in"
+                        title="Lihat foto check-in"
                         className="h-9 w-9 rounded-full bg-[#2A040A] hover:bg-[#800020] text-white inline-flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <FileImage className="w-4 h-4" />
@@ -1386,10 +1401,20 @@ export const MonitoringSection: FC<MonitoringSectionProps> = ({
                 </div>
                 <div className="p-3.5 rounded-2xl bg-[#F7F4F5]">
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-[#800020] block">
-                    Jam Masuk
+                    Jam Check-In
                   </span>
                   <p className="text-sm font-bold font-mono-tabular text-[#047857] mt-0.5">
                     {formatTimeId(selectedDetail.clockInAt)} WIB
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#F7F4F5] col-span-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#800020] block">
+                    Jam Check-Out
+                  </span>
+                  <p className="text-sm font-bold font-mono-tabular text-[#2A040A] mt-0.5">
+                    {selectedDetail.clockOutAt
+                      ? `${formatTimeId(selectedDetail.clockOutAt)} WIB`
+                      : 'Belum Check-Out'}
                   </p>
                 </div>
               </div>
@@ -1405,17 +1430,26 @@ export const MonitoringSection: FC<MonitoringSectionProps> = ({
 
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wide text-[#634E53] block mb-1.5">
-                  Foto Bukti WFH
+                  Foto Check-In WFH
                 </span>
                 <div className="relative rounded-2xl overflow-hidden border border-[#ECE4E7] bg-[#F7F4F5] max-h-56 flex items-center justify-center">
                   <img
                     src={`${ASSET_BASE_URL}${selectedDetail.photoUrl}`}
-                    alt="Bukti WFH"
+                    alt="Bukti Check-In WFH"
                     className="w-full max-h-56 object-contain"
                   />
+                  <span className="absolute bottom-2.5 left-2.5 rounded-lg bg-[#1C070B]/75 text-white px-2.5 py-1 text-[11px] font-mono-tabular">
+                    {formatDateId(selectedDetail.attendanceDate)} · {formatTimeId(selectedDetail.clockInAt)} WIB
+                  </span>
                   <button
                     type="button"
-                    onClick={() => onPreviewPhoto(`${ASSET_BASE_URL}${selectedDetail.photoUrl}`)}
+                    onClick={() =>
+                      onPreviewPhoto({
+                        url: `${ASSET_BASE_URL}${selectedDetail.photoUrl}`,
+                        label: `Foto Check-In · ${selectedDetail.employee?.fullName ?? ''}`,
+                        timestamp: `${formatDateId(selectedDetail.attendanceDate)} · ${formatTimeId(selectedDetail.clockInAt)} WIB`,
+                      })
+                    }
                     className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2A040A] hover:bg-[#800020] text-white text-xs font-semibold cursor-pointer transition-colors"
                   >
                     <FileImage className="w-3.5 h-3.5" />
@@ -1423,6 +1457,38 @@ export const MonitoringSection: FC<MonitoringSectionProps> = ({
                   </button>
                 </div>
               </div>
+
+              {selectedDetail.checkOutPhotoUrl && selectedDetail.clockOutAt && (
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#634E53] block mb-1.5">
+                    Foto Check-Out WFH
+                  </span>
+                  <div className="relative rounded-2xl overflow-hidden border border-[#ECE4E7] bg-[#F7F4F5] max-h-56 flex items-center justify-center">
+                    <img
+                      src={`${ASSET_BASE_URL}${selectedDetail.checkOutPhotoUrl}`}
+                      alt="Bukti Check-Out WFH"
+                      className="w-full max-h-56 object-contain"
+                    />
+                    <span className="absolute bottom-2.5 left-2.5 rounded-lg bg-[#1C070B]/75 text-white px-2.5 py-1 text-[11px] font-mono-tabular">
+                      {formatDateId(selectedDetail.attendanceDate)} · {formatTimeId(selectedDetail.clockOutAt)} WIB
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onPreviewPhoto({
+                          url: `${ASSET_BASE_URL}${selectedDetail.checkOutPhotoUrl}`,
+                          label: `Foto Check-Out · ${selectedDetail.employee?.fullName ?? ''}`,
+                          timestamp: `${formatDateId(selectedDetail.attendanceDate)} · ${formatTimeId(selectedDetail.clockOutAt!)} WIB`,
+                        })
+                      }
+                      className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#800020] hover:bg-[#660019] text-white text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      <FileImage className="w-3.5 h-3.5" />
+                      <span>Perbesar</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-5 flex justify-end">

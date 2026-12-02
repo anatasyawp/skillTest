@@ -1,14 +1,22 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
+export interface PhotoPreviewData {
+  url: string;
+  label?: string;
+  timestamp?: string;
+}
+
 interface PhotoPreviewModalProps {
-  photoUrl: string | null;
+  photoUrl: PhotoPreviewData | string | null;
   onClose: () => void;
 }
 
 export function PhotoPreviewModal({ photoUrl, onClose }: PhotoPreviewModalProps) {
+  const resolved = typeof photoUrl === 'string' ? { url: photoUrl } : photoUrl;
+
   useEffect(() => {
-    if (!photoUrl) return;
+    if (!resolved) return;
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -25,9 +33,9 @@ export function PhotoPreviewModal({ photoUrl, onClose }: PhotoPreviewModalProps)
       document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [photoUrl, onClose]);
+  }, [resolved, onClose]);
 
-  if (!photoUrl) return null;
+  if (!resolved) return null;
 
   return (
     <div
@@ -42,7 +50,9 @@ export function PhotoPreviewModal({ photoUrl, onClose }: PhotoPreviewModalProps)
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#F2ECEE]">
-          <span className="text-sm font-bold text-[#2A040A]">Foto Bukti Presensi WFH</span>
+          <span className="text-sm font-bold text-[#2A040A]">
+            {resolved.label || 'Foto Bukti Presensi WFH'}
+          </span>
           <button
             type="button"
             onClick={onClose}
@@ -52,11 +62,18 @@ export function PhotoPreviewModal({ photoUrl, onClose }: PhotoPreviewModalProps)
             <X className="w-5 h-5" />
           </button>
         </div>
-        <img
-          src={photoUrl}
-          alt="Bukti WFH"
-          className="w-full max-h-[75vh] object-contain rounded-2xl bg-[#F7F4F5] border border-[#ECE4E7]"
-        />
+        <div className="relative">
+          <img
+            src={resolved.url}
+            alt={resolved.label || 'Bukti WFH'}
+            className="w-full max-h-[75vh] object-contain rounded-2xl bg-[#F7F4F5] border border-[#ECE4E7]"
+          />
+          {resolved.timestamp && (
+            <div className="absolute bottom-3 left-3 rounded-xl bg-[#1C070B]/80 backdrop-blur-sm text-white px-3 py-1.5 text-xs font-mono-tabular font-semibold">
+              {resolved.timestamp}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

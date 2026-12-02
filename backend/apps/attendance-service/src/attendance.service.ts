@@ -121,9 +121,39 @@ export class AttendanceService {
 
     return {
       hasClockedIn: Boolean(attendance),
+      hasClockedOut: Boolean(attendance?.clockOutAt),
       date: today.toISOString().slice(0, 10),
       attendance,
     };
+  }
+
+  async checkOut(payload: { employeeId: number; photoUrl: string }) {
+    const today = toDateOnly();
+    const attendance = await this.prisma.attendance.findUnique({
+      where: {
+        employeeId_attendanceDate: {
+          employeeId: payload.employeeId,
+          attendanceDate: today,
+        },
+      },
+    });
+
+    if (!attendance) {
+      throwRpcError(HttpStatus.BAD_REQUEST, 'Anda belum melakukan check-in hari ini.');
+    }
+
+    if (attendance.clockOutAt) {
+      throwRpcError(HttpStatus.CONFLICT, 'Anda sudah melakukan check-out hari ini.');
+    }
+
+    return this.prisma.attendance.update({
+      where: { id: attendance.id },
+      data: {
+        clockOutAt: new Date(),
+        checkOutPhotoUrl: payload.photoUrl,
+      },
+      include: ATTENDANCE_INCLUDE,
+    });
   }
 
   async findMy(query: MyAttendanceQueryPayload) {

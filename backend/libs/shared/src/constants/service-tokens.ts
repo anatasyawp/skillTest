@@ -19,6 +19,7 @@ export const EMPLOYEE_PATTERNS = {
 
 export const ATTENDANCE_PATTERNS = {
   CREATE: 'attendance.create',
+  CHECK_OUT: 'attendance.checkOut',
   FIND_MY: 'attendance.findMy',
   FIND_ALL: 'attendance.findAll',
   TODAY_STATUS: 'attendance.todayStatus',

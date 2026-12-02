@@ -54,8 +54,10 @@ model Attendance {
   id             Int      @id @default(autoincrement())
   employeeId     Int      @map("employee_id")
   attendanceDate DateTime @map("attendance_date") @db.Date
-  clockInAt      DateTime @map("clock_in_at")
-  photoUrl       String   @map("photo_url") @db.VarChar(255)
+  clockInAt      DateTime  @map("clock_in_at")
+  clockOutAt     DateTime? @map("clock_out_at")
+  photoUrl         String    @map("photo_url") @db.VarChar(255)
+  checkOutPhotoUrl String?   @map("check_out_photo_url") @db.VarChar(255)
   notes          String?  @db.Text
   createdAt      DateTime @default(now()) @map("created_at")
 

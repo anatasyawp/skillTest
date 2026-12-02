@@ -143,6 +143,59 @@ export class AttendanceController {
       .pipe(mapRpcErrorToHttp());
   }
 
+  @Post('check-out')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['photo'],
+      properties: {
+        photo: { type: 'string', format: 'binary' },
+      },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('photo', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          const uploadDir = process.env.UPLOAD_DIR ?? './uploads';
+          cb(null, join(process.cwd(), uploadDir, 'attendances'));
+        },
+        filename: (_req, file, cb) => {
+          const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+          const extension = extname(file.originalname).toLowerCase() || '.jpg';
+          cb(null, `wfh-out-${uniqueSuffix}${extension}`);
+        },
+      }),
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        if (!ALLOWED_IMAGE_MIMES.has(file.mimetype)) {
+          return cb(new BadRequestException('Format foto harus JPG, PNG, atau WEBP.'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  checkOut(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    if (!user.employeeId) {
+      throw new BadRequestException('Akun ini tidak terhubung dengan profil karyawan.');
+    }
+    if (!file) {
+      throw new BadRequestException('Foto bukti check-out WFH wajib diunggah.');
+    }
+
+    const photoUrl = `/uploads/attendances/${file.filename}`;
+    return this.attendanceClient
+      .send(ATTENDANCE_PATTERNS.CHECK_OUT, {
+        employeeId: user.employeeId,
+        photoUrl,
+      })
+      .pipe(mapRpcErrorToHttp());
+  }
+
   @Get('today')
   getTodayStatus(@CurrentUser() user: AuthenticatedUser) {
     if (!user.employeeId) {

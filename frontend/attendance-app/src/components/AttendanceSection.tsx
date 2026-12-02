@@ -15,6 +15,7 @@ import {
   ASSET_BASE_URL,
   AttendanceItem,
   AuthUser,
+  checkOutAttendance,
   fetchMyAttendances,
   fetchTodayStatus,
   PaginatedResponse,
@@ -23,10 +24,11 @@ import {
 } from '../api';
 import { formatDateId, formatTimeId } from '../utils/date';
 import { CustomDatePicker } from './common/CustomDatePicker';
+import { PhotoPreviewData } from './PhotoPreviewModal';
 
 interface AttendanceSectionProps {
   user?: AuthUser | null;
-  onPreviewPhoto: (url: string) => void;
+  onPreviewPhoto: (photo: PhotoPreviewData | string) => void;
 }
 
 export const AttendanceSection: FC<AttendanceSectionProps> = ({ user, onPreviewPhoto }) => {
@@ -40,6 +42,8 @@ export const AttendanceSection: FC<AttendanceSectionProps> = ({ user, onPreviewP
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [checkOutPhoto, setCheckOutPhoto] = useState<File | null>(null);
   const [celebrating, setCelebrating] = useState(false);
   const [photoReadyTick, setPhotoReadyTick] = useState(0);
   const [errorShakeTick, setErrorShakeTick] = useState(0);
@@ -176,6 +180,24 @@ export const AttendanceSection: FC<AttendanceSectionProps> = ({ user, onPreviewP
   const handleRefresh = () => {
     loadTodayStatus();
     loadHistory();
+  };
+
+  const handleCheckOut = async () => {
+    if (!checkOutPhoto) {
+      setTodayError('Foto bukti check-out WFH wajib diunggah.');
+      return;
+    }
+    setTodayError(null);
+    setCheckingOut(true);
+    try {
+      await checkOutAttendance(checkOutPhoto);
+      setCheckOutPhoto(null);
+      await Promise.all([loadTodayStatus(), loadHistory()]);
+    } catch (err) {
+      setTodayError(err instanceof Error ? err.message : 'Gagal melakukan check-out.');
+    } finally {
+      setCheckingOut(false);
+    }
   };
 
   const employeeName = user?.employee?.fullName ?? user?.email?.split('@')[0] ?? 'Karyawan';
@@ -392,6 +414,14 @@ export const AttendanceSection: FC<AttendanceSectionProps> = ({ user, onPreviewP
                   <strong className="text-[#2A040A] font-mono-tabular">
                     {formatTimeId(todayStatus.attendance.clockInAt)} WIB
                   </strong>
+                  {todayStatus.attendance.clockOutAt && (
+                    <>
+                      {' · '}Check-out:{' '}
+                      <strong className="text-[#2A040A] font-mono-tabular">
+                        {formatTimeId(todayStatus.attendance.clockOutAt)} WIB
+                      </strong>
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -402,15 +432,64 @@ export const AttendanceSection: FC<AttendanceSectionProps> = ({ user, onPreviewP
                 </div>
               )}
 
-              <div>
-                <button
-                  type="button"
-                  onClick={() => onPreviewPhoto(`${ASSET_BASE_URL}${todayStatus.attendance!.photoUrl}`)}
-                  className="min-h-[42px] px-5 rounded-full bg-[#2A040A] hover:bg-[#800020] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
-                >
-                  <FileImage className="w-4 h-4" />
-                  <span>Lihat Foto Bukti</span>
-                </button>
+              <div className="flex flex-col items-center gap-3">
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPreviewPhoto({
+                        url: `${ASSET_BASE_URL}${todayStatus.attendance!.photoUrl}`,
+                        label: 'Foto Check-In WFH',
+                        timestamp: `${formatDateId(todayStatus.attendance!.attendanceDate)} · ${formatTimeId(todayStatus.attendance!.clockInAt)} WIB`,
+                      })
+                    }
+                    className="min-h-[42px] px-5 rounded-full bg-[#2A040A] hover:bg-[#800020] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <FileImage className="w-4 h-4" />
+                    <span>Lihat Foto Check-In</span>
+                  </button>
+
+                  {todayStatus.attendance.checkOutPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onPreviewPhoto({
+                          url: `${ASSET_BASE_URL}${todayStatus.attendance!.checkOutPhotoUrl}`,
+                          label: 'Foto Check-Out WFH',
+                          timestamp: `${formatDateId(todayStatus.attendance!.attendanceDate)} · ${formatTimeId(todayStatus.attendance!.clockOutAt!)} WIB`,
+                        })
+                      }
+                      className="min-h-[42px] px-5 rounded-full bg-[#2A040A] hover:bg-[#800020] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <FileImage className="w-4 h-4" />
+                      <span>Lihat Foto Check-Out</span>
+                    </button>
+                  )}
+                </div>
+
+                {!todayStatus.attendance.clockOutAt && (
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <label className="min-h-[42px] px-4 rounded-full border border-[#D8C7CC] bg-white hover:bg-[#FAF8F9] text-[#2A040A] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer">
+                      <Upload className="w-4 h-4" />
+                      <span>{checkOutPhoto ? checkOutPhoto.name : 'Pilih Foto Check-Out'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => setCheckOutPhoto(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleCheckOut}
+                      disabled={checkingOut || !checkOutPhoto}
+                      className="min-h-[42px] px-5 rounded-full bg-[#800020] hover:bg-[#660019] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Clock className="w-4 h-4" />
+                      <span>{checkingOut ? 'Memproses...' : 'Check-Out (Upload Foto)'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -731,7 +810,7 @@ export const AttendanceSection: FC<AttendanceSectionProps> = ({ user, onPreviewP
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 gap-2">
                       <div className="rounded-2xl bg-[#F7F4F5] px-3 py-2">
                         <span className="block text-[10px] font-semibold text-[#800020] uppercase tracking-wide">
                           Tanggal
@@ -742,23 +821,53 @@ export const AttendanceSection: FC<AttendanceSectionProps> = ({ user, onPreviewP
                       </div>
                       <div className="rounded-2xl bg-[#F7F4F5] px-3 py-2">
                         <span className="block text-[10px] font-semibold text-[#800020] uppercase tracking-wide">
-                          Jam Masuk
+                          Check-In
                         </span>
                         <span className="block text-xs font-mono-tabular font-bold text-[#047857] mt-0.5">
                           {formatTimeId(item.clockInAt)} WIB
                         </span>
                       </div>
+                      <div className="rounded-2xl bg-[#F7F4F5] px-3 py-2">
+                        <span className="block text-[10px] font-semibold text-[#800020] uppercase tracking-wide">
+                          Check-Out
+                        </span>
+                        <span className="block text-xs font-mono-tabular font-bold text-[#2A040A] mt-0.5">
+                          {item.clockOutAt ? `${formatTimeId(item.clockOutAt)} WIB` : '-'}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex justify-center pt-1">
+                    <div className="flex flex-wrap justify-center gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => onPreviewPhoto(`${ASSET_BASE_URL}${item.photoUrl}`)}
-                        className="min-h-[38px] px-4 rounded-full bg-[#2A040A] hover:bg-[#800020] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        onClick={() =>
+                          onPreviewPhoto({
+                            url: `${ASSET_BASE_URL}${item.photoUrl}`,
+                            label: 'Foto Check-In WFH',
+                            timestamp: `${formatDateId(item.attendanceDate)} · ${formatTimeId(item.clockInAt)} WIB`,
+                          })
+                        }
+                        className="min-h-[38px] px-3.5 rounded-full bg-[#2A040A] hover:bg-[#800020] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <FileImage className="w-3.5 h-3.5" />
-                        <span>Lihat Foto</span>
+                        <span>Foto Check-In</span>
                       </button>
+                      {item.checkOutPhotoUrl && item.clockOutAt && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPreviewPhoto({
+                              url: `${ASSET_BASE_URL}${item.checkOutPhotoUrl}`,
+                              label: 'Foto Check-Out WFH',
+                              timestamp: `${formatDateId(item.attendanceDate)} · ${formatTimeId(item.clockOutAt!)} WIB`,
+                            })
+                          }
+                          className="min-h-[38px] px-3.5 rounded-full bg-[#800020] hover:bg-[#660019] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <FileImage className="w-3.5 h-3.5" />
+                          <span>Foto Check-Out</span>
+                        </button>
+                      )}
                     </div>
                   </article>
                 ))}

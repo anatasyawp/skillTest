@@ -46,7 +46,9 @@ export interface AttendanceItem {
   employeeId: number;
   attendanceDate: string;
   clockInAt: string;
+  clockOutAt: string | null;
   photoUrl: string;
+  checkOutPhotoUrl: string | null;
   notes: string | null;
   createdAt: string;
   employee?: {
@@ -61,6 +63,7 @@ export interface AttendanceItem {
 
 export interface TodayStatusResponse {
   hasClockedIn: boolean;
+  hasClockedOut: boolean;
   date: string;
   attendance: AttendanceItem | null;
 }
@@ -153,6 +156,15 @@ export async function submitCheckIn(photo: File, notes: string): Promise<Attenda
     formData.append('notes', notes.trim());
   }
   return request('/attendances/check-in', {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+export async function checkOutAttendance(photo: File): Promise<AttendanceItem> {
+  const formData = new FormData();
+  formData.append('photo', photo);
+  return request('/attendances/check-out', {
     method: 'POST',
     body: formData,
   });
